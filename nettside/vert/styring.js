@@ -1148,13 +1148,6 @@ function gjengRad(g) {
   tekst.append(el("p", "rang-meta", ["/" + g.slug, neste, g.kvelder + (g.kvelder === 1 ? " kveld" : " kvelder"), g.vinlogg + " i vinloggen"].join(" · ")));
   const mangler = [!g.har_gjengkode && "gjengkode", !g.har_vertskode && g.slug !== "ggmm" && "vertskode"].filter(Boolean);
   if (mangler.length) tekst.append(el("p", "feil", "Mangler " + mangler.join(" og ") + ". Åpne gjengen for å sette."));
-  // Skjult til du ber om dem, siden denne PC-en ofte står koblet til TV-en.
-  const nokkel = "koder:" + g.slug;
-  if (apne.has(nokkel)) {
-    const ukjent = har => (har ? "ukjent, sett den på nytt for å se den" : "ikke satt");
-    tekst.append(el("p", "rang-meta", "Gjengkode: " + (g.gjengkode || ukjent(g.har_gjengkode))));
-    tekst.append(el("p", "rang-meta", "Vertskode: " + (g.vertskode || ukjent(g.har_vertskode))));
-  }
   topp.append(tekst);
   rad.append(topp);
 
@@ -1162,10 +1155,6 @@ function gjengRad(g) {
   const apneLenke = el("a", "knapp", "Åpne");
   apneLenke.href = "?g=" + encodeURIComponent(g.slug);
   knapper.append(apneLenke);
-  knapper.append(knapp(apne.has(nokkel) ? "Skjul koder" : "Vis koder", "knapp lys-knapp", () => {
-    apne.has(nokkel) ? apne.delete(nokkel) : apne.add(nokkel);
-    vis();
-  }));
   knapper.append(knapp("Kopier gjestelenke", "knapp lys-knapp", () => kopier(gjesteLenke(g.slug))));
   knapper.append(knapp("Kopier vertslenke", "knapp lys-knapp", () => kopier(vertLenke(g.slug))));
   if (!g.samlinger && !g.vinlogg) knapper.append(knapp("Slett", "lenkeknapp", async () => {
@@ -1191,9 +1180,9 @@ function byggNyGjeng() {
   });
   adresse.inn.addEventListener("input", () => { nyGjeng.egenAdresse = true; });
   const kode = skjemaFelt("Gjengkode", "ny-gjeng-kode", nyGjeng.kode, { utkast: nyGjeng, nokkel: "kode",
-    hjelp: "Minst 4 tegn. Alle i gjengen bruker den for å komme inn." });
+    hjelp: "Minst 4 tegn. Alle i gjengen bruker den for å komme inn. Koden kan ikke vises igjen, så ta vare på den." });
   const vertskode = skjemaFelt("Vertskode", "ny-gjeng-vert", nyGjeng.vert, { utkast: nyGjeng, nokkel: "vert",
-    hjelp: "Minst 6 tegn. Gir vertskapet tilgang til vertssiden, og bare for denne gjengen." });
+    hjelp: "Minst 6 tegn. Gir vertskapet tilgang til vertssiden, og bare for denne gjengen. Koden kan ikke vises igjen, så ta vare på den." });
   const lagre = el("button", "knapp", "Opprett gjeng");
   lagre.type = "submit";
   f.append(navn.boks, adresse.boks, kode.boks, vertskode.boks, lagre);
@@ -1207,7 +1196,7 @@ function byggNyGjeng() {
       apne.delete("ny-gjeng");
       document.activeElement.blur();
       await hent();
-      melding("Gjengen er opprettet: " + gjesteLenke(slug) + ". Kodene finner du under «Vis koder».");
+      melding("Gjengen er opprettet: " + gjesteLenke(slug) + ". Ta vare på kodene, de kan ikke vises igjen.");
     } catch (err) {
       melding(err.message);
       lagre.disabled = false;
@@ -1246,7 +1235,6 @@ function byggGjengKort() {
   lenker.append(knapp("Kopier gjestelenke", "knapp lys-knapp", () => kopier(gjesteLenke(gjengInfo.slug))));
   lenker.append(knapp("Kopier vertslenke", "knapp lys-knapp", () => kopier(vertLenke(gjengInfo.slug))));
   boks.append(lenker);
-  if (gjengInfo.gjengkode) boks.append(el("p", "hjelp", "Gjengkoden er «" + gjengInfo.gjengkode + "». Den gir du til dem som skal være med."));
 
   const om = el("form", "samling-skjema");
   const navn = skjemaFelt("Navn", "gjeng-navn", gjengUtkast.navn ?? gjengInfo.navn, { utkast: gjengUtkast, nokkel: "navn" });
@@ -1279,13 +1267,13 @@ function byggGjengKort() {
     e.preventDefault();
     const nyKode = kode.inn.value.trim(), nyVert = vertskode.inn.value.trim();
     if (!nyKode && !nyVert) { melding("Skriv inn en ny kode først."); return; }
-    if (nyKode && gjengInfo.gjengkode && nyKode.toLowerCase() !== gjengInfo.gjengkode.toLowerCase() && !(await bekreft("Bytte gjengkoden? Alle i gjengen må logge inn på nytt med den nye koden.", "Bytt"))) return;
+    if (nyKode && gjengInfo.har_gjengkode && !(await bekreft("Bytte gjengkoden? Alle i gjengen må logge inn på nytt med den nye koden.", "Bytt"))) return;
     try {
       await vertRpc("gjeng_sett_koder", { p_gjengkode: nyKode || null, p_vertskode: nyVert || null });
       gjengUtkast = {};
       document.activeElement.blur();
       await lastGjengInfo();
-      melding("Koden er lagret.");
+      melding("Koden er lagret. Ta vare på den, den kan ikke vises igjen.");
     } catch (err) { melding(err.message); }
   });
   boks.append(koder);
